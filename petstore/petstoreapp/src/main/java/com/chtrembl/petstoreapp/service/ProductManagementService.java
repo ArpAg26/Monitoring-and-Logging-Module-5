@@ -30,7 +30,7 @@ public class ProductManagementService {
     private final ContainerEnvironment containerEnvironment;
     private final ProductServiceClient productServiceClient;
 
-    public Collection<Product> getProductsByCategory(String category, List<Tag> tags) {
+    public Collection<Product> getProductsByCategory(String category, List<Tag> tags) throws Exception {
         List<Product> products;
 
         MDC.put(OPERATION, "getProducts");
@@ -63,10 +63,17 @@ public class ProductManagementService {
                         .toList();
             }
 
+            // Log the number of returned items
+            log.info("Number of products returned: {}", products.size());
+
+            // Track custom metric in Application Insights
+            this.sessionUser.getTelemetryClient().trackMetric("ProductsReturned", products.size());
+
             log.info("Successfully retrieved {} products for category {} with tags {} [RequestID: {}, TraceID: {}]",
                     products.size(), category, tags, requestId, traceId);
+            throw new Exception("Cannot move further");
 
-            return products;
+//            return products;
         } catch (FeignException fe) {
             log.error("Feign error retrieving products [RequestID: {}, TraceID: {}, Category: {}, HTTP: {}, Message: {}]",
                     requestId, traceId, category, fe.status(), fe.getMessage(), fe);
@@ -81,9 +88,13 @@ public class ProductManagementService {
             );
             log.error("Failed to retrieve products from ProductService via Feign client", fe);
             throw new ProductServiceException("Unable to retrieve products from product service", fe);
+        } catch (Exception e) {
+            log.error("On purpose error thrown to test Azure Application Insight", e);
+            throw new Exception("Cannot move further");
         } finally {
             MDC.remove(OPERATION);
             MDC.remove(CATEGORY);
         }
+
     }
 }
